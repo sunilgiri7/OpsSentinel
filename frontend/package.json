@@ -1,0 +1,29 @@
+{
+  "name": "opssentinel-web",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:e2e": "playwright test",
+    "generate": "openapi-typescript ../docs/api/workspaces.json -o lib/schema.d.ts",
+    "predev": "npm run generate",
+    "prebuild": "npm run generate",
+    "pretypecheck": "npm run generate"
+  },
+  "dependencies": {
+    "next": "^16.2.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "openapi-fetch": "^0.15.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@playwright/test": "^1.56.0",
+    "openapi-typescript": "^7.10.0"
+  }
+}
