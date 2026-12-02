@@ -2,6 +2,7 @@ import csv
 import hashlib
 import io
 import json
+import uuid
 from datetime import timedelta
 from zipfile import BadZipFile, ZipFile
 
@@ -73,6 +74,47 @@ def file_rows(upload, options):
     return hashlib.sha256(raw).hexdigest(), table
 
 
+FRIENDLY_HEADERS = {
+    "name": ("name",), "external_id": ("external_id", "external id", "id", "code", "asset id", "asset code"),
+    "aliases": ("aliases", "also known as"), "timezone": ("timezone", "time zone"),
+    "site_id": ("site", "site_id", "site name", "site id"), "vendor_id": ("vendor", "vendor_id", "vendor name"),
+    "equipment_type": ("equipment_type", "equipment type", "type"), "serial": ("serial", "serial number"),
+    "email": ("email", "email address"),
+}
+
+
+def default_mapping(model, headers):
+    """Match columns by friendly header names (case-insensitive) so users never write a mapping by hand."""
+    lowered = {h.strip().lower(): h for h in headers}
+    mapping = {}
+    for field in registry.FIELDS[model]:
+        for candidate in FRIENDLY_HEADERS.get(field, (field,)):
+            if candidate in lowered:
+                mapping[field] = lowered[candidate]
+                break
+    return mapping
+
+
+def resolve_parent(workspace, parent, value):
+    """Accept the parent's name, external ID or internal ID; ambiguity is a row error, never a guess."""
+    value = (value or "").strip()
+    if not value:
+        raise ValidationError("Enter the site or vendor this row belongs to.")
+    rows = parent.objects.filter(workspace=workspace, archived_at__isnull=True)
+    try:
+        match = rows.filter(pk=uuid.UUID(value)).first()
+        if match:
+            return str(match.pk)
+    except ValueError:
+        pass
+    matches = list(rows.filter(external_id__iexact=value)) or list(rows.filter(name__iexact=value))
+    if len(matches) > 1:
+        raise ValidationError(f"“{value}” matches more than one {parent._meta.verbose_name}; use its external ID.")
+    if not matches:
+        raise ValidationError(f"No active {parent._meta.verbose_name} called “{value}”.")
+    return str(matches[0].pk)
+
+
 def bounded_table(reader):
     result = []
     for row in reader:
@@ -89,9 +131,7 @@ def preview(actor, workspace_id, options, upload):
     file_hash, table = file_rows(upload, options)
     headers = table[0]
     try:
-        mapping = json.loads(options["mapping"]) if options.get("mapping") else {
-            field: field for field in registry.FIELDS[model] if field in headers
-        }
+        mapping = json.loads(options["mapping"]) if options.get("mapping") else default_mapping(model, headers)
     except ValueError as exc:
         raise ValidationError("Invalid column mapping.") from exc
     mode = options.get("duplicates", "create")
@@ -112,8 +152,9 @@ def preview(actor, workspace_id, options, upload):
                 raise ValidationError("Imports require an external ID.")
             key = {"external_id": external}
             if model in registry.PARENTS:
-                field, _ = registry.PARENTS[model]
-                key[field] = changes.get(field)
+                field, parent = registry.PARENTS[model]
+                changes[field] = resolve_parent(workspace, parent, changes.get(field))
+                key[field] = changes[field]
             marker = tuple(key.values())
             if marker in seen:
                 raise ValidationError("Repeated key within this file.")

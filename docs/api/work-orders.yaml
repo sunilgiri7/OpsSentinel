@@ -1,0 +1,233 @@
+openapi: 3.0.3
+info:
+  title: OpsSentinel work orders
+  version: 0.1.0
+servers:
+  - url: /api/v1
+security:
+  - session: []
+paths:
+  /workspaces/{workspace_id}/work-orders:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+    get:
+      summary: List orders visible to the signed-in user
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}}
+        - {name: site_id, in: query, schema: {type: string, format: uuid}}
+        - {name: vendor_id, in: query, schema: {type: string, format: uuid}}
+        - {name: tab, in: query, description: "attention = live orders with an open issue or awaiting verification; open = live orders; all (default)", schema: {type: string, enum: [attention, open, all]}}
+        - {name: status, in: query, schema: {type: string, enum: [open, in_progress, awaiting_verification, verified, cancelled]}}
+        - {name: priority, in: query, schema: {type: string, enum: [low, normal, high, critical]}}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100}}
+      responses:
+        '200':
+          description: Page of visible orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/Order'}}
+                  next_cursor: {type: string, nullable: true}
+                  as_of: {type: string, format: date-time}
+                  counts:
+                    type: object
+                    description: Tab sizes under the current search, site, vendor and priority filters
+                    properties: {attention: {type: integer}, open: {type: integer}, all: {type: integer}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      summary: Log an order at a site where the caller may add evidence
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Editable'
+                - type: object
+                  required: [reference, site_id, vendor_id]
+                  properties:
+                    reference: {type: string, maxLength: 80}
+                    site_id: {type: string, format: uuid}
+                    vendor_id: {type: string, format: uuid}
+      responses:
+        '200': {$ref: '#/components/responses/Order'}
+        '409': {description: Vendor reference already exists}
+        default: {$ref: '#/components/responses/Error'}
+  /workspaces/{workspace_id}/work-orders/{pk}/{action}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - {name: pk, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: action, in: path, required: true, schema: {type: string, enum: [verify, cancel, reopen]}}
+    post:
+      summary: Verify, cancel or reopen an order
+      description: >
+        verify needs the evidence.confirm capability at the order's site and status awaiting_verification.
+        cancel needs a note and closes the order's automatic response issues. reopen restores a verified or cancelled
+        order to the status its recorded times imply. None of these change recorded times or earlier response results.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [revision]
+              properties: {revision: {type: string}, note: {type: string, maxLength: 300}}
+      responses:
+        '200': {$ref: '#/components/responses/Detail'}
+        '400': {description: Action not allowed in the current status, or a required note is missing}
+        '409': {description: The order changed since it was loaded}
+        default: {$ref: '#/components/responses/Error'}
+  /workspaces/{workspace_id}/work-orders/{pk}:
+    parameters:
+      - $ref: '#/components/parameters/Workspace'
+      - {name: pk, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Read a visible order with related issues and recent updates
+      responses:
+        '200': {$ref: '#/components/responses/Detail'}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      summary: Update an order at its original site
+      description: Omitted fields keep their values. Explicit null clears a milestone or equipment link.
+      parameters:
+        - $ref: '#/components/parameters/Csrf'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/Editable'
+                - type: object
+                  required: [revision]
+                  properties:
+                    revision: {type: string}
+      responses:
+        '200': {$ref: '#/components/responses/Detail'}
+        '409': {description: Reload required because the revision changed}
+        default: {$ref: '#/components/responses/Error'}
+components:
+  securitySchemes:
+    session: {type: apiKey, in: cookie, name: sessionid}
+  parameters:
+    Workspace: {name: workspace_id, in: path, required: true, schema: {type: string, format: uuid}}
+    Csrf: {name: X-CSRFToken, in: header, required: true, schema: {type: string}}
+  responses:
+    Order:
+      description: Saved work order
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Order'}
+    Detail:
+      description: Work order with related issues and recent updates
+      content:
+        application/json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Order'
+              - type: object
+                properties:
+                  issues:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        number: {type: integer}
+                        title: {type: string}
+                        state: {type: string}
+                  reports:
+                    description: Service reports quoting this order's vendor reference
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        title: {type: string}
+                        service_date: {type: string, format: date, nullable: true}
+                        status: {type: string}
+                        status_label: {type: string}
+                  invoice_lines:
+                    description: Invoice lines that quote this order, limited to invoices the caller may see
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        invoice_id: {type: string, format: uuid}
+                        invoice: {type: string}
+                        number: {type: integer}
+                        description: {type: string}
+                        amount: {type: string, nullable: true}
+                        currency: {type: string}
+                        decision_label: {type: string}
+                  history:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: {type: string, format: uuid}
+                        summary: {type: string}
+                        occurred_at: {type: string, format: date-time}
+                        actor: {type: string, nullable: true}
+    Error: {description: Validation error, missing session or inaccessible record}
+  schemas:
+    Editable:
+      type: object
+      properties:
+        asset_id: {type: string, format: uuid, nullable: true}
+        description: {type: string, maxLength: 300}
+        priority: {type: string, enum: [low, normal, high, critical]}
+        reported_at: {type: string, format: date-time, nullable: true}
+        acknowledged_at: {type: string, format: date-time, nullable: true}
+        arrived_at: {type: string, format: date-time, nullable: true}
+        restored_at: {type: string, format: date-time, nullable: true}
+    ResponseCheck:
+      type: object
+      properties:
+        key: {type: string}
+        title: {type: string}
+        hours: {type: number}
+        end_event: {type: string, enum: [acknowledged, arrived, restored]}
+        outcome: {type: string, enum: [pass, breach, not_due, unknown]}
+        deadline: {type: string, format: date-time, nullable: true}
+        late_minutes: {type: integer, nullable: true}
+        contract: {type: string, nullable: true}
+        contract_id: {type: string, format: uuid, nullable: true}
+        version: {type: integer, nullable: true}
+    Order:
+      allOf:
+        - $ref: '#/components/schemas/Editable'
+        - type: object
+          properties:
+            id: {type: string, format: uuid}
+            revision: {type: string}
+            reference: {type: string}
+            vendor: {type: string}
+            vendor_id: {type: string, format: uuid}
+            site: {type: string}
+            site_id: {type: string, format: uuid}
+            asset: {type: string, nullable: true}
+            timezone: {type: string}
+            source: {type: string}
+            status: {type: string, enum: [open, in_progress, awaiting_verification, verified, cancelled]}
+            status_label: {type: string}
+            priority_label: {type: string}
+            next_step: {type: string}
+            open_issues: {type: integer}
+            status_note: {type: string}
+            verified_at: {type: string, format: date-time, nullable: true}
+            verified_by: {type: string, nullable: true}
+            contract_match: {type: string, enum: [matched, ambiguous, no_term]}
+            response_checks: {type: array, items: {$ref: '#/components/schemas/ResponseCheck'}}
+            sla:
+              type: object
+              nullable: true
+              description: First applicable response check for legacy clients

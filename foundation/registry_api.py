@@ -106,9 +106,10 @@ def download(request, workspace_id, kind, template=False):
     response["Cache-Control"] = "private, no-store"
     response["Content-Disposition"] = f'attachment; filename="{kind}.csv"'
     writer = csv.writer(response)
-    writer.writerow(fields)
     if template:
+        writer.writerow([{"site_id": "site", "vendor_id": "vendor"}.get(f, f) for f in fields])
         return response
+    writer.writerow(fields)
     # Limit exported rows to the scope of the role that grants export.
     exporting = roles.filter(role__in=[Role.OWNER, Role.ADMIN, Role.AUDITOR])
     if not exporting.exists():

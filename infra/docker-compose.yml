@@ -1,0 +1,84 @@
+# Local development services only. Synthetic data; no production credentials.
+name: opssentinel
+x-django: &django
+  build:
+    context: ..
+    dockerfile: infra/backend.Dockerfile
+  env_file:
+    - path: ../.env
+      required: false
+  environment:
+    DB_HOST: postgres
+    DB_PORT: 5432
+    DB_NAME: ${DB_NAME:-opssentinel}
+    DB_USER: ${DB_USER:-opssentinel}
+    DB_PASSWORD: ${DB_PASSWORD:-local-development-only}
+    REDIS_URL: redis://redis:6379/0
+    PRIVATE_STORAGE_ROOT: /app/var/private
+    DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,[::1]},backend
+  volumes:
+    - ${PRIVATE_STORAGE_ROOT_HOST:-../var/private}:/app/var/private
+
+x-ready: &ready
+  migrate:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${DB_NAME:-opssentinel}
+      POSTGRES_USER: ${DB_USER:-opssentinel}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-local-development-only}
+    ports: ["127.0.0.1:${POSTGRES_HOST_PORT:-55432}:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  migrate:
+    <<: *django
+    command: python manage.py migrate --noinput
+    depends_on:
+      postgres:
+        condition: service_healthy
+  backend:
+    <<: *django
+    command: python manage.py runserver 0.0.0.0:8000 --noreload
+    depends_on: *ready
+    ports: ["127.0.0.1:8000:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/v1/me', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  worker:
+    <<: *django
+    command: celery -A opssentinel worker -l info --concurrency=2
+    depends_on: *ready
+  beat:
+    <<: *django
+    command: celery -A opssentinel beat -l info --schedule=/tmp/celerybeat-schedule
+    depends_on: *ready
+  frontend:
+    build:
+      context: ..
+      dockerfile: infra/frontend.Dockerfile
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports: ["127.0.0.1:3000:3000"]
+
+volumes:
+  pgdata:

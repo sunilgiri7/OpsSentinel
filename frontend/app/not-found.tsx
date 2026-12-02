@@ -1,0 +1,11 @@
+import Link from "next/link";
+
+export default function NotFound() {
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center gap-2 p-6 text-center">
+      <h1 className="text-lg font-semibold text-ink">Page not found</h1>
+      <p className="text-sm text-muted">The page does not exist or is outside your access.</p>
+      <Link href="/overview" className="mt-2 text-sm font-medium text-accent">Back to overview</Link>
+    </main>
+  );
+}

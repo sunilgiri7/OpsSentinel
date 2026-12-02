@@ -1,5 +1,6 @@
 from django.urls import path
 
+from . import people_api
 from . import session_api as api
 
 workspace = "workspaces/<uuid:workspace_id>/"
@@ -16,6 +17,11 @@ urlpatterns = [
     path(workspace + "memberships/<uuid:membership_id>/scope", api.change_scope),
     path(workspace + "memberships/<uuid:membership_id>/disable", api.disable),
     path("invites/accept", api.accept),
+    path("me/password", people_api.change_password),
+    path(workspace + "people", people_api.team),
+    path(workspace + "people/<int:user_id>/access", people_api.access),
+    path(workspace + "people/<int:user_id>/remove", people_api.remove),
+    path(workspace + "people/<int:user_id>/reset-password", people_api.reset),
 ]
 
 from . import registry_api

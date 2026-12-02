@@ -224,3 +224,11 @@ class ExternalMapping(Record):
                 | models.Q(kind="contacts", contact__isnull=False, site=None, vendor=None, asset=None)
             ), name="registry_mapping_subject"),
         ]
+
+
+class AccountProfile(Record):
+    """Per-login settings. `home_workspace` is the customer that created the account; only that customer's
+    administrators may reset its password, and only while it belongs to no other customer."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="profile")
+    must_change_password = models.BooleanField(default=False)
+    home_workspace = models.ForeignKey(Workspace, null=True, on_delete=models.SET_NULL)

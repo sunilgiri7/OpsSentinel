@@ -84,6 +84,10 @@ def session(request, data):
         selected = request.session.get("workspace")
         result["workspace"] = selected if selected and memberships(request.user, selected).exists() else None
         result["username"] = request.user.get_username()
+        result["user_id"] = request.user.pk
+        result["name"] = request.user.get_full_name() or request.user.get_username()
+        profile = getattr(request.user, "profile", None)
+        result["must_change_password"] = bool(profile and profile.must_change_password)
     return result
 
 

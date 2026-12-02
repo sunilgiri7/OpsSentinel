@@ -1,0 +1,172 @@
+@import "tailwindcss";
+@import "@fontsource-variable/source-sans-3";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Semantic tokens (spec §7.1). Light is the default; dark mirrors contrast. Status is never colour-only. */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --surface-2: #f0f2f5;
+  --surface-3: #e8ecf0;
+  --border: #e1e6eb;
+  --border-strong: #c9d2da;
+  --text: #0d1920;
+  --muted: #4f5d68;
+  --faint: #73808b;
+  --accent: #0b7a68;
+  --accent-strong: #08604f;
+  --accent-fg: #ffffff;
+  --accent-soft: #e2f3ef;
+  --info: #1d5fd1;
+  --info-soft: #e7effd;
+  --success: #12703f;
+  --success-soft: #e3f4ea;
+  --warning: #9a5300;
+  --warning-soft: #fdf1df;
+  --danger: #bb2318;
+  --danger-soft: #fdeceb;
+  --violet: #6a3fd1;
+  --violet-soft: #efeafd;
+  --focus: #1d6fe0;
+  --shadow: 0 1px 2px rgb(16 24 32 / 0.05), 0 1px 1px rgb(16 24 32 / 0.03);
+  --shadow-lg: 0 12px 32px -12px rgb(16 24 32 / 0.18), 0 2px 6px rgb(16 24 32 / 0.06);
+  --glow: radial-gradient(1200px 420px at 18% -12%, rgb(11 122 104 / 0.07), transparent 60%),
+          radial-gradient(900px 380px at 92% -18%, rgb(106 63 209 / 0.05), transparent 60%);
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #090c0f;
+  --surface: #0f1418;
+  --surface-2: #141a1f;
+  --surface-3: #1b2329;
+  --border: #212a31;
+  --border-strong: #323e47;
+  --text: #e6edf1;
+  --muted: #9aa8b2;
+  --faint: #6f7d88;
+  --accent: #34d3b0;
+  --accent-strong: #5ee3c6;
+  --accent-fg: #04211a;
+  --accent-soft: rgb(52 211 176 / 0.12);
+  --info: #6ea8ff;
+  --info-soft: rgb(110 168 255 / 0.12);
+  --success: #4ade80;
+  --success-soft: rgb(74 222 128 / 0.11);
+  --warning: #f5b544;
+  --warning-soft: rgb(245 181 68 / 0.12);
+  --danger: #ff7a70;
+  --danger-soft: rgb(255 122 112 / 0.12);
+  --violet: #a78bfa;
+  --violet-soft: rgb(167 139 250 / 0.13);
+  --focus: #6ea8ff;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.02) inset, 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-lg: 0 24px 48px -16px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.03);
+  --glow: radial-gradient(1200px 480px at 15% -14%, rgb(52 211 176 / 0.09), transparent 60%),
+          radial-gradient(900px 420px at 95% -20%, rgb(167 139 250 / 0.08), transparent 60%);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --font-sans: var(--font-geist-sans), "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", monospace;
+  --shadow-card: var(--shadow);
+  --shadow-pop: var(--shadow-lg);
+  --radius-card: 12px;
+}
+
+@layer base {
+  html { scrollbar-gutter: stable; overscroll-behavior: none; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  body { margin: 0; min-height: 100dvh; overflow-x: clip; background: var(--bg); font-size: 14px; line-height: 1.5; }
+  :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  ::selection { background: var(--accent-soft); }
+  .num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+  h1, h2, h3 { letter-spacing: -0.015em; }
+  input, select, textarea, button { font: inherit; }
+  * { scrollbar-width: thin; scrollbar-color: var(--border-strong) transparent; }
+}
+
+/* The root keeps its scrollbar gutter when a modal locks scrolling. */
+html:has(body[data-scroll-locked]) { overflow-y: hidden; }
+html body[data-scroll-locked] { margin-right: 0 !important; }
+
+/* Use one readable face for typing, including inputs rendered in portals. */
+input:not([type]), input:is([type="text"], [type="email"], [type="password"], [type="search"],
+  [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"]),
+textarea, [contenteditable="true"] {
+  font-family: "Source Sans 3 Variable", ui-sans-serif, sans-serif;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: normal;
+  min-width: 0;
+}
+
+/* Menus and dialogs lock page scrolling by making <body> overflow:hidden. That turns <body> into a scroll container, so the
+   sticky header attaches to it and scrolls away. Keep the viewport locked (html) but leave <body> visible, and skip the scrollbar
+   compensation because scrollbar-gutter already reserves the space. */
+html body[data-scroll-locked] { overflow: visible !important; margin-right: 0 !important; padding-right: 0 !important; }
+
+@layer components {
+  .ambient { background-image: var(--glow); background-repeat: no-repeat; }
+  .card { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+  .field {
+    width: 100%; min-height: 38px; border-radius: 8px; border: 1px solid var(--border-strong);
+    background: var(--surface); color: var(--text); padding: 7px 11px; transition: border-color .15s, box-shadow .15s;
+  }
+  .field:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .field::placeholder { color: var(--faint); }
+  .kbd { font-family: var(--font-geist-mono), monospace; font-size: 11px; padding: 1px 5px; border-radius: 5px;
+         border: 1px solid var(--border-strong); color: var(--muted); background: var(--surface-2); }
+  .skeleton { background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2));
+              background-size: 200% 100%; animation: shimmer 1.4s ease-in-out infinite; border-radius: 6px; }
+  .pulse-dot { position: relative; }
+  .pulse-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: currentColor;
+                      opacity: .35; animation: ping 2.2s cubic-bezier(0, 0, .2, 1) infinite; }
+  .scan-line { background: linear-gradient(90deg, transparent, var(--accent), transparent); background-size: 40% 100%;
+               background-repeat: no-repeat; animation: scan 2.6s linear infinite; }
+}
+
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
+@keyframes scan { from { background-position: -40% 0; } to { background-position: 140% 0; } }
+
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes surface-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes drawer-in { from { opacity: 0; transform: translateX(36px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay-entrance[data-state="open"] { animation: fade-in 200ms ease-out; }
+  .drawer-entrance[data-state="open"] { animation: drawer-in 300ms cubic-bezier(.2, .7, .2, 1); }
+  .surface-entrance[data-state="open"] { animation: surface-in 180ms ease-out; }
+  .page-entrance { animation: fade-in 240ms ease-out; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+                           transition-duration: 0.001ms !important; scroll-behavior: auto !important; }
+}
